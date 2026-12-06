@@ -58,6 +58,7 @@ def run(
     planner: Callable[[State], bytes],
     *,
     before_execute: Callable[[Gridworld], None] | None = None,
+    validate_preview: Callable[[tuple[Action, ...], Result], None] | None = None,
 ) -> Run:
     """Call a trusted planner adapter; only its returned bytes are untrusted."""
     observation = world.observe()
@@ -68,6 +69,11 @@ def run(
     preview = world.preview(plan)
     if preview.status is not Status.OK:
         return Run(observation, plan, preview)
+    if validate_preview is not None:
+        try:
+            validate_preview(plan, preview)
+        except PlanError as error:
+            return Run(observation, plan, preview, plan_error=str(error))
     if before_execute is not None:
         before_execute(world)
     return Run(observation, plan, preview, world.execute(plan))
